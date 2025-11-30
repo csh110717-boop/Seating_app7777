@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>랜덤 자리뽑기 프로그램</title>
+    <style>
+        /* --------------------- 1. 전체 및 배경 스타일 --------------------- */
+        body {
+            font-family: 'Noto Sans KR', sans-serif; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* ❗ 수정: body 상하 패딩 증가 */
+            padding: 20px 0; 
+            background-color: #ffffff; 
+            color: #333333; 
+            position: relative; 
+            min-height: 100vh;
+        }
+        h1 {
+            display: none; 
+        }
+        
+        /* --------------------- 2. UI 및 컨트롤 영역 (정렬 최적화) ---------------------- */
+        .controls {
+            background-color: #ffffff; 
+            padding: 10px 20px 0 20px; 
+            width: 100%;
+            max-width: 700px;
+            box-sizing: border-box;
+        }
+        
+        .controls h2 {
+            font-size: 0.9em;
+            margin: 0 0 10px 0;
+            color: #444;
+            font-weight: normal;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px; /* 행 간격 줄임 */
+            border-bottom: 1px solid #eeeeee; 
+            padding-bottom: 5px;
+            padding-top: 5px;
+        }
+        
+        .control-group:last-of-type {
+            border-bottom: none;
+            margin-bottom: 10px;
+            padding-bottom: 0;
+        }
+
+        .controls label {
+            min-width: 120px; 
+            font-weight: bold;
+            color: #333333; 
+            font-size: 1em;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0; 
+        }
+        .controls label .icon {
+            font-size: 1.5em;
+            margin-right: 8px;
+            color: #555;
+            line-height: 1;
+        }
+        .controls input[type="number"], .controls select {
+            width: 100%; 
+            max-width: 150px;
+            padding: 8px;
+            border: 1px solid #cccccc;
+            background-color: #ffffff; 
+            color: #333; 
+            border-radius: 2px; 
+            text-align: left; 
+            flex-grow: 1;
+            margin-left: 20px; /* 입력 필드와 레이블 간격 확보 */
+        }
+        
+        /* 라디오 버튼 그룹 스타일 */
+        .radio-group {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 20px;
+            width: 100%;
+            padding-left: 20px; 
+            padding-top: 5px;
+        }
+        .radio-group label {
+            min-width: auto;
+            font-weight: normal;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+        .radio-group input[type="radio"] {
+            margin-right: 3px;
+        }
+
+        /* --------------------- 3. 버튼 및 메시지 영역 ---------------------- */
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px; /* 버튼 간격 조정 */
+            margin-top: 10px;
+            width: 100%;
+        }
+        
+        .action-buttons button {
+            width: 100%;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.1em;
+            transition: opacity 0.3s;
+            margin: 0;
+        }
+
+        /* '배열 만들기' 버튼 스타일 */
+        .action-buttons button.primary { 
+            background-color: #4CAF50; 
+            color: white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .action-buttons button.primary:hover {
+             background-color: #45a049;
+        }
+
+        /* 안내 메시지 박스 */
+        .info-message {
+            background-color: #e0f7fa; 
+            color: #00838f;
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 10px; /* 칠판 버튼과의 간격 조정 */
+            border: 1px solid #b2ebf2;
+        }
+
+        /* '칠 판' 버튼 스타일 (레이블 역할) */
+        .action-buttons .board-label {
+            background-color: #e8f5e9; 
+            color: #388e3c;
+            font-weight: bold;
+            pointer-events: none;
+            margin-bottom: 0; 
+        }
+        
+        /* ---------------------- 4. 교실 영역 (자리 그리드) ---------------------- */
+        .room-container {
+            width: 100%;
+            /* ❗ 수정: 자리 그리드 영역 최대 너비 더 확대 */
+            max-width: 1200px; 
+            /* ❗ 수정: 좌우 패딩을 줄여 그리드가 더 넓게 활용되도록 */
+            padding: 10px; 
+            box-sizing: border-box;
+            text-align: center;
+        }
+        
+        .seat-grid {
+            display: inline-grid;
+            gap: 1px; 
+            padding: 0;
+            background-color: #999999; 
+            border-radius: 0;
+            user-select: none; 
+            border: 1px solid #999999; 
+        }
+        
+        /* ---------------------- 5. 자리 스타일 ---------------------- */
+        .seat {
+            /* ❗ 수정: 자리 너비 더 확대 */
+            width: 120px; 
+            /* ❗ 수정: 자리 높이 더 확대 */
+            height: 100px; 
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            
+            background-color: #ffffff; 
+            border: none; 
+            border-radius: 0; 
+            cursor: grab; 
+            box-shadow: none; 
+            transition: all 0.1s ease;
+            position: relative;
+            margin: 0;
+        }
+        
+        .seat:before {
+            content: none; 
+        }
+
+        /* ❗ 수정: 학생 번호 글씨 크기 추가 확대 */
+        .seat .student-number {
+            font-size: 3.5em; 
+            font-weight: 300; 
+            color: gray; 
+            margin-top: 0; 
+        }
+
+        /* ---------------------- 6. 자리 상태 색상 조정 ---------------------- */
+        .seat.fixed {
+            background-color: #fffde7; 
+            box-shadow: 0 0 5px rgba(255, 235, 59, 0.5); 
+        }
+        
+        .seat:hover, .seat:focus, .seat.is-dragging {
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.3); 
+            z-index: 1001; 
+        }
+        
+        /* '생성하기' 버튼 스타일 (자리 그리드 아래에 배치) */
+        .action-buttons button.generate {
+            background-color: #e57373; 
+            color: white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            /* ❗ 수정: 생성하기 버튼 마진을 늘려 아래로 내림 */
+            margin-top: 40px; 
+        }
+        .action-buttons button.generate:hover {
+            background-color: #d35400;
+        }
+        
+        /* ---------------------- 7. 카운트다운 오버레이 스타일 (수정) ---------------------- */
+        #countdownOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9); 
+            color: #fff;
+            display: none; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        #countdownText {
+            font-size: 20vw; /* 카운트다운 기본 크기 */
+            font-weight: bold;
+            text-shadow: 0 0 50px rgba(255, 255, 255, 0.7); 
+            transition: font-size 0.3s, opacity 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h2>랜덤 자리뽑기 프로그램입니다. 크기를 지정하고 카카오톡과 QR코드로 공유해보세요. 문의게시판 바로가기 광고 클릭은 제작자에게 큰 힘이 됩니다.</h2>
+        
+        <div class="control-group">
+            <label for="rows"><span class="icon">≡</span> 행의 수</label>
+            <select id="rows">
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5" selected>5</option>
+                <option value="6">6</option>
+            </select>
+            <label for="cols" style="min-width: 80px; margin-left: 20px;">열의 수</label>
+            <select id="cols" style="max-width: 100px; margin-left: 10px; margin-right: 0;">
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6" selected>6</option>
+            </select>
+        </div>
+
+        <div class="control-group" style="border-bottom: 1px solid #eeeeee;">
+            <label for="unusedCount"><span class="icon">■</span> 미사용 개수</label>
+            <input type="number" id="unusedCount" value="1" min="0" max="36" onchange="updateTotalStudents()">
+        </div>
+        
+        <div class="control-group" style="border-bottom: none; align-items: flex-start; margin-bottom: 10px; padding-left: 10px;">
+            <div class="radio-group">
+                <label>
+                    <input type="radio" name="dataType" value="consecutive" checked> 연속된 숫자
+                </label>
+                <label>
+                    <input type="radio" name="dataType" value="string"> 문자열 데이터
+                </label>
+                <span style="font-size: 1.2em; color: #555; align-self: center; margin-left: 5px;">?</span>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <button class="primary" onclick="generateGrid(true)">배열 만들기</button>
+            
+            <div class="info-message">
+                사용하지 않을 위치를 클릭해주세요. 미선택 시 처음부터 출력됩니다.
+            </div>
+            
+            <button class="board-label">칠 판</button>
+            
+        </div>
+    </div>
+    
+    <div class="room-container">
+        <div class="seat-grid" id="seatGrid">
+            </div>
+        <div class="action-buttons">
+             <button class="generate" id="generateBtn">생성하기</button>
+        </div>
+    </div>
+    
+    <div id="countdownOverlay">
+        <div id="countdownText">3</div>
+    </div>
+
+    <script>
+        const seatGrid = document.getElementById('seatGrid');
+        const rowsInput = document.getElementById('rows');
+        const colsInput = document.getElementById('cols');
+        const unusedCountInput = document.getElementById('unusedCount');
+        
+        const generateBtn = document.getElementById('generateBtn');
+        const countdownOverlay = document.getElementById('countdownOverlay');
+        const countdownText = document.getElementById('countdownText');
+
+        let isDragging = false; 
+        let dragTarget = null; 
+        let dragTimer = null; 
+        let currentTotalSeats = 30; 
+        const defaultCountdownFontSize = '20vw';
+        const readyMessageFontSize = '15vw'; // '준비중입니다....' 메시지 크기
+
+        // ******************** 1. 초기화 및 저장/공유 데이터 로드 ********************
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!loadFromUrl()) {
+                loadSettingsAndGrid(true);
+            }
+            const settings = JSON.parse(localStorage.getItem('seatSettings'));
+            if (settings) {
+                rowsInput.value = settings.rows || 5;
+                colsInput.value = settings.cols || 6;
+                unusedCountInput.value = settings.unusedCount || 1;
+            } else {
+                rowsInput.value = 5;
+                colsInput.value = 6;
+                unusedCountInput.value = 1;
+            }
+            
+            updateTotalStudents(); 
+            addSeatEventListeners();
+            addRandomButtonListener(); 
+        });
+
+        function updateTotalStudents() {
+            const rows = parseInt(rowsInput.value);
+            const cols = parseInt(colsInput.value);
+            const unusedCount = parseInt(unusedCountInput.value);
+            currentTotalSeats = rows * cols;
+        }
+
+
+        function loadSettingsAndGrid(loadArrangement) {
+            const savedSettings = JSON.parse(localStorage.getItem('seatSettings'));
+            
+            if (savedSettings) {
+                rowsInput.value = savedSettings.rows;
+                colsInput.value = savedSettings.cols;
+                unusedCountInput.value = savedSettings.unusedCount;
+                
+                updateTotalStudents();
+
+                generateGrid(false); 
+
+                if (loadArrangement) {
+                    const savedSeats = JSON.parse(localStorage.getItem('seatArrangement'));
+                    const savedFixed = JSON.parse(localStorage.getItem('fixedSeats')) || {};
+                    applyArrangement(savedSeats, savedFixed);
+                }
+            } else {
+                generateGrid(false); 
+            }
+        }
+
+        function applyArrangement(arrangement, fixedSeats = {}) {
+            if (!arrangement) return;
+
+            const seats = document.querySelectorAll('.seat');
+            arrangement.forEach((studentNum, index) => {
+                if (seats[index]) {
+                    const num = (studentNum === '' || studentNum === null || studentNum === 0 || studentNum === '0') ? '' : String(studentNum);
+                    seats[index].dataset.student = num;
+                    
+                    seats[index].dataset.fixed = fixedSeats[index] ? 'true' : 'false';
+                    
+                    updateSeatDisplay(seats[index], num);
+                }
+            });
+            saveCurrentArrangement(); 
+        }
+
+        // ******************** 2. 교실 생성 및 저장 ********************
+
+        function generateGrid(updateStorage = true) {
+            const rows = parseInt(rowsInput.value);
+            const cols = parseInt(colsInput.value);
+            const unusedCount = parseInt(unusedCountInput.value);
+            
+            if (rows * cols < 1) return;
+            if (unusedCount < 0 || unusedCount > rows * cols) {
+                 alert("미사용 개수가 올바르지 않습니다.");
+                 unusedCountInput.value = 0;
+                 return;
+            }
+
+            updateTotalStudents();
+            
+            seatGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            seatGrid.innerHTML = ''; 
+
+            const totalSeats = rows * cols;
+            
+            for (let i = 0; i < totalSeats; i++) {
+                const seat = document.createElement('div');
+                seat.classList.add('seat');
+                seat.dataset.index = i;
+                seat.dataset.student = '';
+                seat.dataset.fixed = 'false'; 
+                seat.setAttribute('draggable', 'true'); 
+                seat.innerHTML = `<div class="student-number"></div>`; 
+                seatGrid.appendChild(seat);
+            }
+            
+            addSeatEventListeners(); 
+
+            if (updateStorage) {
+                localStorage.setItem('seatSettings', JSON.stringify({ rows, cols, unusedCount }));
+                localStorage.removeItem('seatArrangement'); 
+                localStorage.removeItem('fixedSeats');
+                localStorage.removeItem('sharedArrangementData'); 
+            }
+        }
+
+        // ******************** 3. 자리 배치 및 저장 ********************
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function randomSeat() {
+            const seats = Array.from(document.querySelectorAll('.seat'));
+            const totalStudents = currentTotalSeats - parseInt(unusedCountInput.value);
+            const totalSeats = seats.length;
+
+            if (totalStudents < 0) {
+                 alert("총 인원이 0보다 작을 수 없습니다. 미사용 개수를 확인해주세요.");
+                 return;
+            }
+            
+            let fixedSeatMap = {}; 
+            localStorage.removeItem('sharedArrangementData'); 
+            
+            let currentFixedStudents = []; 
+            let currentFixedEmpty = []; 
+            let availableIndices = []; 
+
+            seats.forEach((seat, index) => {
+                const studentNum = seat.dataset.student;
+                const isFixed = seat.dataset.fixed === 'true';
+
+                if (isFixed) {
+                    if (studentNum && studentNum !== '') {
+                        currentFixedStudents.push({ studentNum: parseInt(studentNum), index: index });
+                        fixedSeatMap[index] = true;
+                    } else {
+                        currentFixedEmpty.push(index); 
+                        fixedSeatMap[index] = true; 
+                    }
+                } else {
+                    availableIndices.push(index);
+                }
+                
+                // 자리 초기화
+                seat.dataset.student = '';
+                seat.dataset.fixed = 'false';
+            });
+            
+            const allStudentNumbers = new Set(Array.from({ length: totalStudents }, (_, i) => i + 1));
+            const fixedStudentNumbers = new Set(currentFixedStudents.map(f => f.studentNum));
+            
+            let unassignedStudents = Array.from(allStudentNumbers).filter(num => !fixedStudentNumbers.has(num));
+            
+            shuffleArray(unassignedStudents);
+
+            let arrangementToEach = Array(totalSeats).fill(''); // 이름 변경: arrangementToUse -> arrangementToEach
+
+            // 1. 고정된 학생 배치 및 고정 상태 적용
+            currentFixedStudents.forEach(f => {
+                arrangementToEach[f.index] = f.studentNum;
+                seats[f.index].dataset.fixed = 'true';
+            });
+            
+            // 2. 고정된 미사용 자리 적용 (빈자리)
+            currentFixedEmpty.forEach(index => {
+                arrangementToEach[index] = '';
+                seats[index].dataset.fixed = 'true';
+            });
+
+            // 3. 남은 학생을 남은 빈 자리에 배치 (availableIndices)
+            shuffleArray(availableIndices);
+            
+            availableIndices.forEach((seatIndex, i) => {
+                if (i < unassignedStudents.length) {
+                    arrangementToEach[seatIndex] = unassignedStudents[i];
+                }
+            });
+            
+            applyArrangement(arrangementToEach, fixedSeatMap); 
+            saveCurrentArrangement(); 
+        }
+
+
+        function saveCurrentArrangement() {
+            const seats = document.querySelectorAll('.seat');
+            let arrangement = [];
+            let fixedSeats = {};
+
+            seats.forEach(seat => {
+                const studentNum = seat.dataset.student || '';
+                const index = parseInt(seat.dataset.index);
+                arrangement.push(studentNum);
+
+                if (seat.dataset.fixed === 'true') {
+                    fixedSeats[index] = true;
+                }
+            });
+
+            localStorage.setItem('seatArrangement', JSON.stringify(arrangement));
+            localStorage.setItem('fixedSeats', JSON.stringify(fixedSeats));
+        }
+
+        // ******************** 4. 자리 디스플레이 업데이트 ********************
+
+        function updateSeatDisplay(seatElement, studentNumber) {
+            const numDisplay = seatElement.querySelector('.student-number');
+            
+            seatElement.classList.remove('occupied', 'empty', 'fixed');
+
+            if (studentNumber && studentNumber !== '') {
+                numDisplay.textContent = studentNumber;
+                seatElement.classList.add('occupied');
+            } else {
+                numDisplay.textContent = ''; 
+                seatElement.classList.add('empty');
+            }
+
+            if (seatElement.dataset.fixed === 'true') {
+                seatElement.classList.add('fixed');
+            }
+        }
+        
+        // ******************** 5. 드래그/클릭 이벤트 핸들러 ********************
+        
+        function addSeatEventListeners() {
+            document.querySelectorAll('.seat').forEach(seat => {
+                seat.removeEventListener('click', handleSeatClick);
+                seat.removeEventListener('dragstart', handleDragStart);
+                seat.removeEventListener('dragover', handleDragOver);
+                seat.removeEventListener('drop', handleDrop);
+                seat.removeEventListener('touchstart', handleTouchStart);
+                seat.removeEventListener('touchmove', handleTouchMove);
+                seat.removeEventListener('touchend', handleTouchEnd);
+
+                seat.addEventListener('click', handleSeatClick);
+                
+                seat.addEventListener('dragstart', handleDragStart);
+                seat.addEventListener('dragover', handleDragOver);
+                seat.addEventListener('drop', handleDrop);
+                
+                seat.addEventListener('touchstart', handleTouchStart);
+                seat.addEventListener('touchmove', handleTouchMove);
+                seat.addEventListener('touchend', handleTouchEnd);
+            });
+        }
+
+        function handleSeatClick(e) {
+            if (isDragging) return;
+            const seat = e.currentTarget;
+            
+            const isFixed = seat.dataset.fixed === 'true';
+            
+            seat.dataset.fixed = isFixed ? 'false' : 'true';
+
+            updateSeatDisplay(seat, seat.dataset.student);
+            localStorage.removeItem('sharedArrangementData'); 
+            saveCurrentArrangement();
+        }
+
+        function handleDragStart(e) {
+            dragTarget = e.currentTarget;
+            dragTarget.classList.add('is-dragging');
+            e.dataTransfer.setData('text/plain', dragTarget.dataset.index);
+            isDragging = true;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault(); 
+            const target = e.currentTarget;
+            if (target && target.classList.contains('seat') && target !== dragTarget) {
+                target.style.boxShadow = '0 0 8px rgba(0, 0, 0, 0.3)'; 
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const dropTarget = e.currentTarget;
+
+            document.querySelectorAll('.seat').forEach(s => s.style.boxShadow = 'none'); 
+
+            if (dragTarget && dropTarget && dragTarget !== dropTarget) {
+                localStorage.removeItem('sharedArrangementData');
+                swapSeats(dragTarget, dropTarget);
+            }
+            dragTarget.classList.remove('is-dragging');
+            dragTarget = null;
+            isDragging = false;
+        }
+        
+        function handleTouchStart(e) {
+            e.preventDefault(); 
+            const target = e.currentTarget;
+            
+            dragTimer = setTimeout(() => {
+                dragTarget = target;
+                dragTarget.classList.add('is-dragging');
+                isDragging = true;
+            }, 100); 
+        }
+
+        function handleTouchMove(e) {
+            if (!dragTarget) return;
+            clearTimeout(dragTimer); 
+            const touch = e.touches[0];
+            
+            const targetElement = document.elementFromPoint(touch.clientX, touch.clientY);
+            
+            document.querySelectorAll('.seat').forEach(s => s.style.boxShadow = 'none');
+            
+            if (targetElement && targetElement.classList.contains('seat') && targetElement !== dragTarget) {
+                targetElement.style.boxShadow = '0 0 8px rgba(0, 0, 0, 0.3)'; 
+            }
+        }
+
+        function handleTouchEnd(e) {
+            if (dragTimer) {
+                clearTimeout(dragTimer);
+            }
+            
+            if (dragTarget) {
+                dragTarget.classList.remove('is-dragging');
+                
+                if (isDragging) {
+                    const touch = e.changedTouches[0];
+                    const dropTarget = document.elementFromPoint(touch.clientX, touch.clientY);
+                    
+                    document.querySelectorAll('.seat').forEach(s => s.style.boxShadow = 'none'); 
+
+                    if (dropTarget && dropTarget.classList.contains('seat') && dragTarget !== dropTarget) {
+                        localStorage.removeItem('sharedArrangementData');
+                        swapSeats(dragTarget, dropTarget);
+                    }
+                }
+            }
+            dragTarget = null;
+            isDragging = false;
+        }
+
+        function swapSeats(seatA, seatB) {
+            const studentA = seatA.dataset.student;
+            const fixedA = seatA.dataset.fixed;
+
+            seatA.dataset.student = seatB.dataset.student;
+            seatA.dataset.fixed = seatB.dataset.fixed;
+            
+            seatB.dataset.student = studentA;
+            seatB.dataset.fixed = fixedA;
+
+            updateSeatDisplay(seatA, seatA.dataset.student);
+            updateSeatDisplay(seatB, seatB.dataset.student);
+
+            saveCurrentArrangement();
+        }
+
+        // ******************** 6. 기타 함수 (공유) ********************
+        
+        function loadFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const encodedData = urlParams.get('data');
+
+            if (encodedData) {
+                try {
+                    const jsonString = atob(encodedData);
+                    const data = JSON.parse(jsonString); 
+
+                    rowsInput.value = data.rows;
+                    colsInput.value = data.cols;
+                    unusedCountInput.value = data.unusedCount || 0; 
+
+                    generateGrid(false); 
+                    
+                    const sharedArrangementData = {
+                        arrangement: data.arrangement,
+                        fixedSeats: data.fixedSeats || {} 
+                    }; 
+                    
+                    localStorage.setItem('sharedArrangementData', JSON.stringify(sharedArrangementData));
+                    applyArrangement(data.arrangement, data.fixedSeats || {});
+                    
+                    return true; 
+                } catch (e) {
+                    return false;
+                }
+            }
+            return false; 
+        }
+        
+        // ******************** 7. 카운트다운 이벤트 (수정된 로직) ********************
+        
+        function addRandomButtonListener() {
+            generateBtn.addEventListener('click', function() {
+                
+                generateBtn.disabled = true; 
+                let countdown = 3;
+                
+                // 초기 상태 설정
+                countdownText.textContent = countdown;
+                countdownText.style.fontSize = defaultCountdownFontSize;
+                countdownOverlay.style.display = 'flex'; 
+
+                const timer = setInterval(() => {
+                    countdown--;
+                    if (countdown > 0) {
+                        countdownText.textContent = countdown;
+                    } else {
+                        clearInterval(timer); 
+                        
+                        // 1. 카운트다운 완료 후 '준비중입니다....' 표시
+                        countdownText.textContent = '준비중입니다....';
+                        countdownText.style.fontSize = readyMessageFontSize; 
+                        
+                        // 2. 잠시 후 자리 배치 실행
+                        setTimeout(() => {
+                            
+                            randomSeat(); 
+                            
+                            // 3. 메시지 표시 후 1초 뒤 사라짐
+                            countdownText.textContent = '✨ 배치 완료!';
+                            countdownText.style.fontSize = '12vw'; 
+                            
+                            setTimeout(() => {
+                                countdownOverlay.style.display = 'none'; 
+                                generateBtn.disabled = false; 
+                                countdownText.style.fontSize = defaultCountdownFontSize; // 기본 크기로 복원
+                            }, 1000); 
+                            
+                        }, 500); // 0.5초 뒤 자리 배치 실행
+                    }
+                }, 1000); 
+            });
+        }
+    </script>
+</body>
+</html>
